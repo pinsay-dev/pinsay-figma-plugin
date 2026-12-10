@@ -1,5 +1,7 @@
 # PinSay Figma Plugin
 
+English | [العربية](README.ar.md)
+
 The [PinSay](https://pinsay.dev) plugin for Figma: send a frame, component or group from your design to a PinSay
 comment, so the person (or AI coding agent) who applies the feedback has the design and its CSS specs at hand.
 
