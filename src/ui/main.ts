@@ -786,9 +786,8 @@ async function init(): Promise<void> {
   send({ type: 'ready' });
 
   const hasSession = await session.load();
-  if (hasSession) {
-    await loadProjects();
-  } else {
+  if (hasSession) await loadProjects();
+  else {
     state.screen = 'signedOut';
     render();
   }

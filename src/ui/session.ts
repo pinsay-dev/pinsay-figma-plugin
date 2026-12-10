@@ -9,6 +9,10 @@ const SESSION = 'pinsay:session';
 const KEYS = 'pinsay:keys';
 const SESSION_MS = 11 * 60 * 60 * 1000; // the API's JWT lives 12 h; renew an hour early
 
+/**
+ * Signed-in credentials, kept in `figma.clientStorage` (local to this user and plugin, never in the document),
+ * as Figma's OAuth guide recommends.
+ */
 export class Session {
   auth: Auth | null = null;
   keys: Record<string, string> = {};
@@ -103,7 +107,9 @@ export class Session {
 
   async saveAuth(a: Auth): Promise<void> {
     this.auth = a;
+    this.token = null; this.expiresAt = 0;
     await this.store.set(AUTH, a);
+    await this.store.remove(SESSION);
   }
 }
 

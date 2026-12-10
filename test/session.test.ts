@@ -90,13 +90,13 @@ describe('session & signIn', () => {
     expect(onCode).toHaveBeenCalledWith(
       expect.objectContaining({ deviceCode: 'dc1', userCode: 'uc1' }),
     );
-    const auth = await store.get<any>('pinsay:auth');
-    expect(auth?.apiKey).toBe('pnsy_x');
-    const sess = await store.get<any>('pinsay:session');
-    expect(sess?.token).toBe('jwt1');
+    expect(session.auth?.apiKey).toBe('pnsy_x');
+    expect(await store.get('pinsay:auth')).toEqual(expect.objectContaining({ apiKey: 'pnsy_x', displayName: 'Alice', email: 'alice@example.com' }));
+    expect(await store.get('pinsay:session')).toEqual(expect.objectContaining({ token: 'jwt1' }));
+    expect(await session.getToken()).toBe('jwt1');
   });
 
-  it('(b) denied -> "denied", nothing stored', async () => {
+  it('(b) denied -> "denied", not signed in', async () => {
     const store = createMemoryStore();
     const session = new Session(store);
 
@@ -135,8 +135,8 @@ describe('session & signIn', () => {
     );
 
     expect(result).toBe('denied');
-    expect(await store.get('pinsay:auth')).toBeUndefined();
-    expect(await store.get('pinsay:session')).toBeUndefined();
+    expect(session.auth).toBeNull();
+    expect(await session.getToken()).toBeNull();
   });
 
   it('(c) deadline passes -> "expired" (inject now)', async () => {
@@ -275,8 +275,10 @@ describe('session & signIn', () => {
     const token = await session.getToken(true);
     expect(token).toBeNull();
     expect(session.auth).toBeNull();
+    expect(session.keys).toEqual({});
     expect(await store.get('pinsay:auth')).toBeUndefined();
     expect(await store.get('pinsay:session')).toBeUndefined();
+    expect(await store.get('pinsay:keys')).toBeUndefined();
   });
 
   it('(g) a stored session not yet expired is reused without calling fetch', async () => {
@@ -294,6 +296,19 @@ describe('session & signIn', () => {
     const token = await session.getToken();
     expect(token).toBe('stored-jwt');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('(g2) a new Session restores auth, keys and an unexpired session via load()', async () => {
+    const store = createMemoryStore();
+    const first = new Session(store, () => 1000);
+    await first.saveSignIn({ apiKey: 'k', displayName: 'U', email: 'e', workspaceId: 'ws-a' }, { 'ws-a': 'k' });
+    await store.set('pinsay:session', { token: 'stored-jwt', expiresAt: 50000 });
+
+    const second = new Session(store, () => 1000);
+    expect(await second.load()).toBe(true);
+    expect(second.auth).toEqual({ apiKey: 'k', displayName: 'U', email: 'e', workspaceId: 'ws-a' });
+    expect(second.keys).toEqual({ 'ws-a': 'k' });
+    expect(await second.getToken()).toBe('stored-jwt');
   });
 
   describe('workspace keys', () => {
@@ -323,7 +338,10 @@ describe('session & signIn', () => {
     it('(h) signIn stores the current workspace and one key per workspace that has one', async () => {
       const store = createMemoryStore();
       stubSignIn({ status: 'approved', apiKey: 'k_a', workspaces: rows });
-      expect(await run(new Session(store))).toBe('approved');
+      const session = new Session(store);
+      expect(await run(session)).toBe('approved');
+      expect(session.auth?.workspaceId).toBe('ws-a');
+      expect(session.keys).toEqual({ 'ws-a': 'k_a', 'ws-b': 'k_b' });
       expect((await store.get<any>('pinsay:auth')).workspaceId).toBe('ws-a');
       expect(await store.get<any>('pinsay:keys')).toEqual({ 'ws-a': 'k_a', 'ws-b': 'k_b' });
     });
@@ -331,7 +349,10 @@ describe('session & signIn', () => {
     it('(i) signIn without workspaces -> workspaceId null, no keys', async () => {
       const store = createMemoryStore();
       stubSignIn({ status: 'approved', apiKey: 'k_a' });
-      expect(await run(new Session(store))).toBe('approved');
+      const session = new Session(store);
+      expect(await run(session)).toBe('approved');
+      expect(session.auth?.workspaceId).toBeNull();
+      expect(session.keys).toEqual({});
       expect((await store.get<any>('pinsay:auth')).workspaceId).toBeNull();
       expect(await store.get<any>('pinsay:keys')).toEqual({});
     });
@@ -345,6 +366,7 @@ describe('session & signIn', () => {
       expect(await session.useWorkspace('ws-b')).toBe(true);
       expect(session.auth?.apiKey).toBe('k_b');
       expect(session.auth?.workspaceId).toBe('ws-b');
+      expect((await store.get<any>('pinsay:auth')).workspaceId).toBe('ws-b');
       expect(await store.get('pinsay:session')).toBeUndefined();
       expect(await session.getToken()).toBe('jwt-b');
       const [url, init] = fetchMock.mock.calls[0];
@@ -373,13 +395,28 @@ describe('session & signIn', () => {
       await session.adoptCurrent('ws-a');
       expect(session.auth?.workspaceId).toBe('ws-a');
       expect(session.keys['ws-a']).toBe('k_a');
+      expect((await store.get<any>('pinsay:auth')).workspaceId).toBe('ws-a');
+      expect(await store.get('pinsay:keys')).toEqual({ 'ws-a': 'k_a' });
     });
 
-    it('(n) signOut removes pinsay:keys', async () => {
+    it('(n) signOut removes auth, session and keys from memory and store', async () => {
       const { store, session } = await seeded();
+      await store.set('pinsay:session', { token: 'old', expiresAt: 9e15 });
       await session.signOut();
-      expect(await store.get('pinsay:keys')).toBeUndefined();
+      expect(session.auth).toBeNull();
       expect(session.keys).toEqual({});
+      expect(await store.get('pinsay:auth')).toBeUndefined();
+      expect(await store.get('pinsay:session')).toBeUndefined();
+      expect(await store.get('pinsay:keys')).toBeUndefined();
+      expect(await session.getToken()).toBeNull();
+    });
+
+    it('(o) saveAuth removes any stale pinsay:session from the store', async () => {
+      const store = createMemoryStore();
+      const session = new Session(store);
+      await store.set('pinsay:session', { token: 'stale-jwt', expiresAt: 9e15 });
+      await session.saveAuth({ apiKey: 'k_new', displayName: 'New', email: 'new@example.com' });
+      expect(await store.get('pinsay:session')).toBeUndefined();
     });
   });
 });

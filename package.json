@@ -1,6 +1,6 @@
 {
   "name": "pinsay-figma-plugin",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "private": true,
   "description": "The PinSay Figma Community plugin: attach Figma frames to PinSay comments, or pin them on the live site.",
   "type": "module",

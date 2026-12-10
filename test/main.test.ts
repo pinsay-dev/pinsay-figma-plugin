@@ -114,6 +114,7 @@ describe('main: errors before the main screen', () => {
     await start();
     await vi.waitFor(() => expect(document.querySelector('.msg.err')?.textContent).toBe('boom'));
     expect(document.getElementById('signin')).not.toBeNull();
+    expect(document.getElementById('signin-privacy')).toBeNull();
   });
 });
 
@@ -122,6 +123,7 @@ describe('main: export size follows the project plan', () => {
     vi.resetModules();
     h.listProjects.mockReset();
     h.load.mockReset();
+    h.signIn.mockReset();
     h.exportSelection.mockReset();
     h.onMessage.mockClear();
   });
@@ -152,6 +154,7 @@ describe('main: header and result state', () => {
     vi.resetModules();
     h.listProjects.mockReset();
     h.load.mockReset();
+    h.signIn.mockReset();
     h.exportSelection.mockReset();
     h.onMessage.mockClear();
   });
@@ -194,6 +197,7 @@ describe('main: workspace switch', () => {
     vi.resetModules();
     h.listProjects.mockReset();
     h.load.mockReset();
+    h.signIn.mockReset();
     h.useWorkspace.mockReset();
     h.listWorkspaces.mockReset();
     h.keys = { 'ws-a': 'ka', 'ws-b': 'kb' };

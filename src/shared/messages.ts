@@ -27,5 +27,17 @@ export type ToUi =
   | { type: 'export-result'; reqId: number; ok: false; error: string }
   | { type: 'thumb'; id: string; png: Uint8Array | null };
 
-/** Only these keys may be read or written through the bridge. */
-export const STORAGE_KEYS = ['pinsay:auth', 'pinsay:session', 'pinsay:lang', 'pinsay:fileKeys', 'pinsay:lastProject'] as const;
+/**
+ * Only these keys may be read or written through the bridge: credentials (`pinsay:auth`, `pinsay:session`,
+ * `pinsay:keys`), the language, the Figma file key per document name, and the last project per workspace
+ * (`pinsay:lastProject` only so main.ts can migrate it).
+ */
+export const STORAGE_KEYS = [
+  'pinsay:auth',
+  'pinsay:session',
+  'pinsay:keys',
+  'pinsay:lang',
+  'pinsay:fileKeys',
+  'pinsay:lastProjects',
+  'pinsay:lastProject',
+] as const;
